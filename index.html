@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>全维生命频率深度测评</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-dark: #0f1020;
+            --bg-gradient: linear-gradient(180deg, #131224 0%, #1c1c3a 100%);
+            --card-bg: rgba(255, 255, 255, 0.06);
+            --primary-cyan: #00f2ff;
+            --primary-purple: #bc13fe;
+            --text-main: #ffffff;
+            --text-sub: #a0a0b0;
+            --glass-border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 480px;
+            min-height: 100vh;
+            position: relative;
+            padding-bottom: 60px;
+            overflow-x: hidden;
+        }
+
+        /* 动画 */
+        .fade-in { animation: fadeIn 0.6s ease forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* 1. 首页 */
+        #landing-page {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            text-align: center;
+            padding: 20px;
+        }
+        .visual-circle {
+            width: 160px;
+            height: 160px;
+            border-radius: 50%;
+            border: 2px solid rgba(0, 242, 255, 0.2);
+            box-shadow: 0 0 30px rgba(0, 242, 255, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 30px;
+            position: relative;
+        }
+        .visual-circle::after {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border-top: 2px solid var(--primary-cyan);
+            animation: spin 3s linear infinite;
+        }
+        .btn-start {
+            background: linear-gradient(90deg, var(--primary-cyan), #00aaff);
+            border: none;
+            padding: 15px 60px;
+            border-radius: 30px;
+            font-weight: bold;
+            font-size: 16px;
+            color: #000;
+            margin-top: 40px;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(0, 242, 255, 0.3);
+        }
+
+        /* 2. 答题页 */
+        #quiz-page { display: none; padding: 24px; padding-top: 40px; }
+        .progress-box { margin-bottom: 20px; }
+        .progress-bar { height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden; margin-top: 8px; }
+        .progress-fill { height: 100%; background: var(--primary-cyan); width: 0%; transition: width 0.3s; }
+        
+        .question-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(10px);
+            border: var(--glass-border);
+            border-radius: 20px;
+            padding: 30px 20px;
+            min-height: 400px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .q-text { font-size: 18px; line-height: 1.6; margin-bottom: 30px; font-weight: 500; }
+        .option-btn {
+            background: rgba(255,255,255,0.08);
+            border: 1px solid transparent;
+            color: #fff;
+            padding: 16px;
+            border-radius: 12px;
+            width: 100%;
+            text-align: left;
+            margin-bottom: 12px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .option-btn:active { background: rgba(0,242,255,0.15); border-color: var(--primary-cyan); }
+
+        /* 3. 结果页 */
+        #result-page { display: none; padding: 20px; text-align: center; }
+        
+        /* 结果圆环 */
+        .score-wrap { position: relative; width: 160px; height: 160px; margin: 0 auto 30px; }
+        .score-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+        .score-num { font-size: 48px; font-weight: bold; line-height: 1; }
+        
+        /* 金字塔容器 */
+        .level-ladder {
+            display: flex;
+            flex-direction: column;
+            align-items: center; /* 关键：居中对齐 */
+            gap: 6px;
+            margin: 30px 0;
+            text-align: center;
+            padding: 10px 0;
+        }
+
+        /* 金字塔层级样式 - 修正版 */
+        .level-item {
+            font-size: 11px;
+            padding: 10px 5px;
+            color: rgba(255,255,255,0.4);
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 6px;
+            transition: all 0.4s ease;
+            white-space: nowrap; /* 防止文字换行 */
+            overflow: hidden;
+        }
+
+        /* 【修正逻辑】：
+           100 (底部) -> 最宽
+           700 (顶部) -> 最窄
+        */
+        .level-item[data-level="700"] { width: 45%; }
+        .level-item[data-level="600"] { width: 50%; }
+        .level-item[data-level="540"] { width: 55%; }
+        .level-item[data-level="500"] { width: 60%; }
+        .level-item[data-level="400"] { width: 65%; }
+        .level-item[data-level="350"] { width: 70%; }
+        .level-item[data-level="300"] { width: 75%; }
+        .level-item[data-level="250"] { width: 80%; }
+        .level-item[data-level="200"] { width: 88%; margin-top: 5px; border-top: 1px solid rgba(0,242,255,0.3); } /* 分界线特殊处理 */
+        .level-item[data-level="100"] { width: 95%; }
+
+        /* 激活高亮状态 - 仿霓虹灯效果 */
+        .level-item.active {
+            background: linear-gradient(90deg, rgba(0, 242, 255, 0.1), rgba(0, 242, 255, 0.4), rgba(0, 242, 255, 0.1));
+            border-color: var(--primary-cyan);
+            color: #fff;
+            font-weight: bold;
+            font-size: 12px;
+            transform: scale(1.1); /* 激活时放大 */
+            box-shadow: 0 0 20px rgba(0, 242, 255, 0.4);
+            text-shadow: 0 0 5px var(--primary-cyan);
+            z-index: 10;
+        }
+
+        /* 评语区域 */
+        .insight-card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 24px;
+            text-align: left;
+            margin-top: 20px;
+            border-left: 3px solid var(--primary-purple);
+        }
+        .insight-title { color: var(--primary-cyan); font-weight: bold; margin-bottom: 10px; font-size: 16px; }
+        .insight-content { font-size: 14px; line-height: 1.6; color: #ccc; }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    
+    <div id="landing-page" class="fade-in">
+        <div class="visual-circle">
+            <div style="font-size:12px; color:rgba(255,255,255,0.6);">ENERGY<br>LEVEL</div>
+        </div>
+        <h1 style="font-size:24px; font-weight:300; letter-spacing:2px; margin-bottom:10px;">内在频率简测</h1>
+        <p style="font-size:12px; color:var(--text-sub);">基于霍金斯意识能量层级</p>
+        <button class="btn-start" onclick="startQuiz()">开始测试</button>
+    </div>
+
+    <div id="quiz-page">
+        <div class="progress-box">
+            <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--primary-cyan);">
+                <span>Question</span>
+                <span id="q-count">1 / 40</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" id="p-fill"></div></div>
+        </div>
+        
+        <div class="question-card fade-in" id="q-card">
+            <div class="q-text" id="q-text">Loading...</div>
+            <div id="opts-area"></div>
+        </div>
+    </div>
+
+    <div id="result-page">
+        <div style="font-size:12px; color:var(--text-sub); margin-bottom:15px;">CURRENT FREQUENCY STATE</div>
+        
+        <div class="score-wrap">
+            <svg width="160" height="160" viewBox="0 0 160 160">
+                <circle cx="80" cy="80" r="70" stroke="#333" stroke-width="6" fill="none"></circle>
+                <circle id="ring" cx="80" cy="80" r="70" stroke="var(--primary-cyan)" stroke-width="6" fill="none" stroke-dasharray="440" stroke-dashoffset="440" stroke-linecap="round" transform="rotate(-90 80 80)"></circle>
+            </svg>
+            <div class="score-center">
+                <div class="score-num" id="final-score">0</div>
+            </div>
+        </div>
+
+        <div class="level-ladder">
+            <div class="level-item" data-level="700">700+ 开悟态 (Enlightenment)</div>
+            <div class="level-item" data-level="600">600 平和态 (Peace)</div>
+            <div class="level-item" data-level="540">540 喜悦态 (Joy)</div>
+            <div class="level-item" data-level="500">500 慈悲态 (Love)</div>
+            <div class="level-item" data-level="400">400 洞察态 (Reason)</div>
+            <div class="level-item" data-level="350">350 和谐态 (Acceptance)</div>
+            <div class="level-item" data-level="300">300 进取态 (Willingness)</div>
+            <div class="level-item" data-level="250">250 平衡态 (Neutrality)</div>
+            <div class="level-item" data-level="200">200 突破态 (Courage) - 能量分界线</div>
+            <div class="level-item" data-level="100">100-175 消耗态 (Fear/Anger/Pride)</div>
+        </div>
+
+        <div style="background:var(--card-bg); padding:15px; border-radius:16px;">
+            <canvas id="radarChart"></canvas>
+        </div>
+
+        <div class="insight-card" id="analysis-box">
+            </div>
+
+        <button class="btn-start" onclick="location.reload()" style="padding:12px 40px; font-size:14px; margin:30px 0;">再测一次</button>
+    </div>
+
+</div>
+
+<script>
+    // 完整40道题目数据 (A=50, B=150, C=350, D=550)
+    const questions = [
+        // --- 第一部分：逆境商 (Q1-Q6) ---
+        { q: "当精心筹备的计划突然被打乱（如航班取消、项目叫停）：", o: [{t:"感到崩溃，觉得老天在针对我，一切都完了。",v:50}, {t:"非常愤怒，立刻投诉或找相关责任人发泄不满。",v:150}, {t:"迅速冷静，评估当前状况，寻找最优替代方案。",v:350}, {t:"随遇而安，相信这是某种安排，利用这段空档做点别的。",v:550}] },
+        { q: "遭遇一次严重的个人失败（如考试落榜、创业失败）：", o: [{t:"羞愧难当，觉得没脸见人，自己是个废物。",v:50}, {t:"不甘心，觉得是环境不好或运气太差，一定要赢回来。",v:150}, {t:"这是一个宝贵的数据反馈，分析原因，修正模型，下次再来。",v:350}, {t:"接纳当下的结果，我的价值不被成败定义，内心依然平静。",v:550}] },
+        { q: "面对外界毫无根据的误解或批评：", o: [{t:"极度受伤，反复反刍这些话，陷入自我怀疑。",v:50}, {t:"暴跳如雷，必须怼回去，证明对方是错的。",v:150}, {t:"不予置评，既然是无根据的，就不值得浪费精力解释。",v:350}, {t:"宽容对待，理解对方可能正处于某种情绪中，对他表示遗憾。",v:550}] },
+        { q: "长期处于某种“瓶颈期”，迟迟没有突破：", o: [{t:"绝望无力，觉得这辈子可能就这样了，想放弃。",v:50}, {t:"焦虑急躁，拼命逼迫自己努力，甚至透支身体。",v:150}, {t:"调整策略，或者暂时休息，相信积累到一定程度会突破。",v:350}, {t:"享受过程，不在意结果何时到来，专注于当下的每一步。",v:550}] },
+        { q: "突然失去了一位重要的依靠（如导师、助手或合作伙伴）：", o: [{t:"极度恐慌，感觉自己一个人无法面对未来。",v:50}, {t:"感到被背叛，怨恨对方为什么离开。",v:150}, {t:"感谢过去的合作，开始寻找新的合作伙伴或独立承担。",v:350}, {t:"祝福对方的旅程，相信会有新的能量进入填补空缺。",v:550}] },
+        { q: "面对一项看起来很难、超出能力范围的任务：", o: [{t:"害怕搞砸，找各种理由推脱或逃避。",v:50}, {t:"为了面子硬着头皮接下，担心别人看不起自己。",v:150}, {t:"评估可行性，如果值得做，就拆解目标去学习掌握。",v:350}, {t:"充满好奇，视其为一次有趣的探索游戏，成败皆喜悦。",v:550}] },
+
+        // --- 第二部分：人际场 (Q7-Q12) ---
+        { q: "在聚会中，你通常的心理状态是：", o: [{t:"局促不安，怕说错话，总想找个角落躲起来。",v:50}, {t:"渴望成为焦点，希望大家都能听我说，崇拜我。",v:150}, {t:"轻松自然，根据话题适度参与，既不迎合也不冷场。",v:350}, {t:"充满喜悦，发自内心地欣赏每个人，感受连接的快乐。",v:550}] },
+        { q: "面对一个经常向你抱怨、传递负能量的朋友：", o: [{t:"感到被消耗，跟着一起难过，甚至也开始抱怨。",v:50}, {t:"很烦躁，直接教训他，让他别这么矫情。",v:150}, {t:"设立边界，礼貌地倾听但不卷入，给出客观建议。",v:350}, {t:"看到他痛苦背后的呼救，用慈悲心陪伴，不受其干扰。",v:550}] },
+        { q: "当伴侣或亲密朋友没有满足你的期待时：", o: [{t:"觉得自己不被爱，陷入哀伤和自怜。",v:50}, {t:"指责对方，通过发脾气或冷战来迫使对方改变。",v:150}, {t:"沟通需求，探讨差异，寻找双方都舒服的相处模式。",v:350}, {t:"接纳原本的他，爱不是索取和控制，而是如他所是。",v:550}] },
+        { q: "看到身边的人取得了巨大的成功：", o: [{t:"自卑，觉得自己差得更远了。",v:50}, {t:"嫉妒，觉得他只是运气好，或者通过不正当手段。",v:150}, {t:"欣赏和祝贺，并思考我可以从中学到什么。",v:350}, {t:"同频共振，发自内心地为他感到高兴，如同自己成功一样。",v:550}] },
+        { q: "关于“宽恕”曾经伤害过你的人：", o: [{t:"做不到，每次想起来还是觉得很痛。",v:50}, {t:"绝不原谅，我要记住这个仇，以后要还回去。",v:150}, {t:"既然过去了就翻篇，为了自己的健康不再纠结。",v:350}, {t:"深度理解了因果与人性的局限，心中已无恨意，只有悲悯。",v:550}] },
+        { q: "你如何看待所谓“讨厌的人”？", o: [{t:"见到就躲，怕他们找我麻烦。",v:50}, {t:"这种人就是烂人，应该被社会淘汰。",v:150}, {t:"他们有他们的问题，只要不影响我就行。",v:350}, {t:"他们是我的镜子，照出了我内在尚未接纳的某个阴影面。",v:550}] },
+
+        // --- 第三部分：财富流 (Q13-Q18) ---
+        { q: "支付大额账单（如房租、贷款、保险）时的心情：", o: [{t:"心痛、恐慌，感觉钱像流水一样没了，生存受威胁。",v:50}, {t:"不爽，觉得这些收费太贵了，社会在剥削我。",v:150}, {t:"爽快支付，这是契约精神，也是价值交换的一部分。",v:350}, {t:"感恩支付，感谢我有支付的能力，感谢服务提供者。",v:550}] },
+        { q: "看到限量版豪车或奢侈品时：", o: [{t:"那些都是有钱人的世界，跟我这种人无关。",v:50}, {t:"总有一天我也要买得起，让看不起我的人闭嘴。",v:150}, {t:"欣赏它的工艺和设计，如果符合需求我会考虑。",v:350}, {t:"赞叹人类创造力的丰盛，无论归谁所有，美是共享的。",v:550}] },
+        { q: "关于赚钱这件事，你的底层逻辑是：", o: [{t:"赚钱很难，必须省吃俭用才能活下去。",v:50}, {t:"赚钱就是为了高人一等，为了享受权力。",v:150}, {t:"赚钱是提供价值的回报，能力越强，财富越多。",v:350}, {t:"财富是爱的能量流动，当我顺应天命，金钱自然丰盛。",v:550}] },
+        { q: "如果你意外获得了一笔巨额财富：", o: [{t:"害怕别人来借钱，或者担心很快会失去它。",v:50}, {t:"立刻去买那些以前买不起的东西，炫耀一下。",v:150}, {t:"制定理财规划，一部分投资，一部分改善生活。",v:350}, {t:"思考如何用这笔钱去造福更多人，推动更有意义的事。",v:550}] },
+        { q: "当你需要为自己的服务或产品定价时：", o: [{t:"不敢定高价，怕没人买，怕被拒绝。",v:50}, {t:"能宰一个是一个，利润最大化。",v:150}, {t:"根据市场行情和我的成本，制定合理的、双赢的价格。",v:350}, {t:"依据其带来的转化价值定价，相信对的人会认可其能量。",v:550}] },
+        { q: "遇到路边乞讨的人或慈善捐款请求：", o: [{t:"视而不见，我自己都过得不容易。",v:50}, {t:"怀疑是骗子，厌恶这种不劳而获的行为。",v:150}, {t:"根据自己的判断和预算，选择性地给予支持。",v:350}, {t:"随心而动，不论真假，只为传递一份善意和祝福。",v:550}] },
+
+        // --- 第四部分：自我感 (Q19-Q24) ---
+        { q: "独处时，脑海中那个“内在声音”通常在说什么？", o: [{t:"总是数落我刚才哪里做得不好，或者担忧未来。",v:50}, {t:"总是幻想各种逆袭的场景，或者在心里和别人争辩。",v:150}, {t:"思考今天做了什么，明天要做什么，比较务实。",v:350}, {t:"很安静，或者充满感激和喜悦，享受当下的宁静。",v:550}] },
+        { q: "照镜子看着自己的时候，你的感受是：", o: [{t:"挑剔自己的长相、身材，觉得自己这里不好那里不好。",v:50}, {t:"觉得自己比周围人都好看，有些自恋。",v:150}, {t:"接纳自己的外貌，觉得这副身体很健康、很实用。",v:350}, {t:"看到的是皮囊之下的生命力，感受到一种神圣的完整性。",v:550}] },
+        { q: "当别人公开表扬你时：", o: [{t:"尴尬，不知所措，觉得我不配在这个位置。",v:50}, {t:"洋洋得意，觉得这是我应得的，甚至觉得还不够。",v:150}, {t:"大方致谢，肯定自己的努力，也肯定团队的支持。",v:350}, {t:"内心毫无波澜，赞美和诋毁都不影响我对自己的认知。",v:550}] },
+        { q: "对于“完美的自己”，你的定义是：", o: [{t:"只有当我改正了所有缺点，我才值得被爱。",v:50}, {t:"比所有人都强，站在金字塔顶端。",v:150}, {t:"不存在完美，但我可以不断优化，这就足够了。",v:350}, {t:"当下的我即是圆满，缺点也是我独特特质的一部分。",v:550}] },
+        { q: "回想起过去的某些“黑历史”或尴尬时刻：", o: [{t:"想找个地洞钻进去，感到深深的羞耻。",v:50}, {t:"觉得是当时那个环境或那个人害了我。",v:150}, {t:"那是成长的代价，我已经从中学到了教训。",v:350}, {t:"笑着看那时的自己，就像看一个跌跌撞撞学步的孩子。",v:550}] },
+        { q: "你认为自己存在的价值主要取决于：", o: [{t:"别人怎么看我，或者是否需要我。",v:50}, {t:"我拥有多少财富、地位和名声。",v:150}, {t:"我解决了多少问题，创造了多少实际成果。",v:350}, {t:"我存在本身就是价值，我是宇宙生命体验的一部分。",v:550}] },
+
+        // --- 第五部分：世界观 (Q25-Q30) ---
+        { q: "浏览新闻看到世界的动荡与混乱时：", o: [{t:"觉得世界太可怕了，充满恶意，想逃避现实。",v:50}, {t:"这是一个弱肉强食的丛林，我必须武装自己。",v:150}, {t:"关注客观事实，思考这些变化对我的影响和应对策略。",v:350}, {t:"混乱是重组的前奏，相信在表象之下有更高的秩序在运作。",v:550}] },
+        { q: "对于陌生人，你的默认假设是：", o: [{t:"他们可能对我有所图，或者会伤害我。",v:50}, {t:"他们是我的竞争对手或潜在资源。",v:150}, {t:"保持中立，根据互动情况再建立信任。",v:350}, {t:"每个人都是未曾谋面的朋友，本性皆善。",v:550}] },
+        { q: "你如何看待“运气”这回事？", o: [{t:"我运气一直很差，好事轮不到我。",v:50}, {t:"运气是强者的谦辞，我不信命，我只信自己。",v:150}, {t:"运气是准备遇到了机会，是可以通过努力提升概率的。",v:350}, {t:"运气是频率的显化，当我频率对了，顺流自然发生。",v:550}] },
+        { q: "对于未来的看法：", o: [{t:"充满不确定性，感觉前景黯淡，令人担忧。",v:50}, {t:"未来我要征服更多领域，获得更多掌控权。",v:150}, {t:"未来是可规划的，我相信明天会比今天更好。",v:350}, {t:"活在当下，未来是当下的自然延伸，一切都会刚刚好。",v:550}] },
+        { q: "看待社会规则（法律、道德、制度）：", o: [{t:"规则是用来惩罚我的，我很怕触犯规则。",v:50}, {t:"规则是给弱者制定的，强者可以利用规则。",v:150}, {t:"规则维持了社会秩序，我尊重并遵守合理的规则。",v:350}, {t:"心中有更高的良知律令，行为自然合道，无需外在约束。",v:550}] },
+        { q: "你认为人类社会发展的终极驱动力是：", o: [{t:"恐惧和生存本能。",v:50}, {t:"欲望和征服欲。",v:150}, {t:"知识和理性。",v:350}, {t:"爱与意识的进化。",v:550}] },
+
+        // --- 第六部分：身心态 (Q31-Q35) ---
+        { q: "早上闹钟响后，你的第一反应通常是：", o: [{t:"痛苦，沉重，不想面对新的一天。",v:50}, {t:"焦虑，脑子里马上弹出今天要处理的一堆麻烦。",v:150}, {t:"清醒，思考今天的日程安排。",v:350}, {t:"轻盈，感恩醒来，对新的一天充满期待。",v:550}] },
+        { q: "当身体出现小病痛（如感冒、疼痛）时：", o: [{t:"担心会不会是大病的征兆，甚至联想到死亡。",v:50}, {t:"烦躁，为什么偏偏这时候病，影响我做事。",v:150}, {t:"积极治疗，多喝水休息，相信身体的自愈力。",v:350}, {t:"倾听身体的信息，这是身体在提醒我该调整节奏了。",v:550}] },
+        { q: "关于运动和饮食，你的驱动力是：", o: [{t:"被迫的，怕胖、怕生病才不得不做。",v:50}, {t:"为了练出好身材，让别人羡慕。",v:150}, {t:"为了保持精力充沛，提高工作效率。",v:350}, {t:"享受身体律动的快乐，感恩食物滋养我的生命。",v:550}] },
+        { q: "工作了一整天后，你的感觉通常是：", o: [{t:"被掏空了，只想躺着刷手机，什么都不想动。",v:50}, {t:"很亢奋，停不下来，或者因事情没做完而烦躁。",v:150}, {t:"有点累，但很充实，休息一下就能恢复。",v:350}, {t:"依然平静愉悦，即便身体累，心也是滋养的。",v:550}] },
+        { q: "你对睡眠质量的评价：", o: [{t:"入睡难，多梦易醒，醒来像没睡一样。",v:50}, {t:"经常熬夜，因为不想结束这一天，或者在想心事。",v:150}, {t:"规律作息，一般都能保证7-8小时高质量睡眠。",v:350}, {t:"倒头就睡，深沉安稳，很少被杂念干扰。",v:550}] },
+
+        // --- 第七部分：灵性度 (Q36-Q40) ---
+        { q: "你认为人生的终极意义是什么？", o: [{t:"人生就是受苦，活着就是为了赎罪或还债。",v:50}, {t:"赢过别人，享受荣华富贵，不枉此生。",v:150}, {t:"自我实现，发挥潜能，为社会创造价值。",v:350}, {t:"灵性觉醒，体验爱，回归本来面目。",v:550}] },
+        { q: "做重大决策时，你更倾向于：", o: [{t:"犹豫不决，问遍所有人，还是不敢定。",v:50}, {t:"凭我的欲望和野心，哪个利益大选哪个。",v:150}, {t:"列出利弊清单，逻辑分析，权衡取舍。",v:350}, {t:"听从内心的直觉（Gut feeling），相信第一感。",v:550}] },
+        { q: "你是否有过“心流”或“合一”的体验？", o: [{t:"从来没有，不知道你在说什么。",v:50}, {t:"偶尔在赢了比赛或极度刺激时有快感。",v:150}, {t:"在专注工作或解决难题时会有忘我的状态。",v:350}, {t:"经常在自然中、冥想或创作时感受到与万物连接的喜悦。",v:550}] },
+        { q: "你如何看待死亡？", o: [{t:"极度恐惧，那是彻底的毁灭和黑暗。",v:50}, {t:"忌讳谈论，尽量不去想这件事。",v:150}, {t:"自然规律，生命的必然终点，应提前做好安排。",v:350}, {t:"只是转换了存在的形式，生命是永恒意识的延续。",v:550}] },
+        { q: "你相信“吸引力法则”或“心想事成”吗？", o: [{t:"那是骗人的鸡汤，生活只会给你暴击。",v:50}, {t:"我希望能灵验，让我中大奖。",v:150}, {t:"相信信念的力量，积极的心态会带来积极的行为。",v:350}, {t:"深信不疑，因为外部世界只是我内在频率的投影。",v:550}] }
+    ];
+
+    let currentIdx = 0;
+    let scores = [];
+
+    const landing = document.getElementById('landing-page');
+    const quiz = document.getElementById('quiz-page');
+    const result = document.getElementById('result-page');
+    const qText = document.getElementById('q-text');
+    const optsArea = document.getElementById('opts-area');
+    const pFill = document.getElementById('p-fill');
+    const qCount = document.getElementById('q-count');
+
+    function startQuiz() {
+        landing.style.display = 'none';
+        quiz.style.display = 'block';
+        renderQuestion();
+    }
+
+    function renderQuestion() {
+        const q = questions[currentIdx];
+        qText.innerText = q.q;
+        qCount.innerText = `${currentIdx + 1} / ${questions.length}`;
+        pFill.style.width = `${((currentIdx) / questions.length) * 100}%`;
+
+        optsArea.innerHTML = '';
+        q.o.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerText = opt.t;
+            btn.onclick = () => selectOption(opt.v);
+            optsArea.appendChild(btn);
+        });
+
+        const card = document.getElementById('q-card');
+        card.classList.remove('fade-in');
+        void card.offsetWidth;
+        card.classList.add('fade-in');
+    }
+
+    function selectOption(val) {
+        scores.push(val);
+        if (currentIdx < questions.length - 1) {
+            currentIdx++;
+            renderQuestion();
+        } else {
+            showResult();
+        }
+    }
+
+    function showResult() {
+        quiz.style.display = 'none';
+        result.style.display = 'block';
+
+        const totalScore = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+        
+        let num = 0;
+        const timer = setInterval(() => {
+            num += 5;
+            if(num >= totalScore) {
+                num = totalScore;
+                clearInterval(timer);
+            }
+            document.getElementById('final-score').innerText = num;
+        }, 10);
+
+        const ranges = [ [0,6], [6,12], [12,18], [18,24], [24,30], [30,35], [35,40] ];
+        const dimScores = ranges.map(r => {
+            const slice = scores.slice(r[0], r[1]);
+            return Math.round(slice.reduce((a,b)=>a+b,0) / slice.length);
+        });
+
+        // 智能匹配层级
+        const items = document.querySelectorAll('.level-item');
+        let activeLevel = 100; 
+        
+        if (totalScore >= 700) activeLevel = 700;
+        else if (totalScore >= 600) activeLevel = 600;
+        else if (totalScore >= 540) activeLevel = 540;
+        else if (totalScore >= 500) activeLevel = 500;
+        else if (totalScore >= 400) activeLevel = 400;
+        else if (totalScore >= 350) activeLevel = 350;
+        else if (totalScore >= 300) activeLevel = 300;
+        else if (totalScore >= 250) activeLevel = 250;
+        else if (totalScore >= 200) activeLevel = 200;
+        else activeLevel = 100;
+
+        items.forEach(item => {
+            if (parseInt(item.getAttribute('data-level')) === activeLevel) {
+                item.classList.add('active');
+            }
+        });
+
+        const offset = 440 - (440 * (totalScore / 700));
+        setTimeout(() => {
+            document.getElementById('ring').style.strokeDashoffset = offset < 0 ? 0 : offset;
+        }, 100);
+
+        const ctx = document.getElementById('radarChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'radar',
+            data: {
+                labels: ['逆境商', '人际场', '财富流', '自我感', '世界观', '身心态', '灵性度'],
+                datasets: [{
+                    label: '能量分布',
+                    data: dimScores,
+                    backgroundColor: 'rgba(0, 242, 255, 0.2)',
+                    borderColor: '#00f2ff',
+                    borderWidth: 2,
+                    pointBackgroundColor: '#fff',
+                    pointBorderColor: '#bc13fe'
+                }]
+            },
+            options: {
+                scales: {
+                    r: {
+                        angleLines: { color: 'rgba(255,255,255,0.1)' },
+                        grid: { color: 'rgba(255,255,255,0.1)' },
+                        pointLabels: { color: '#ccc', font: {size:11} },
+                        suggestedMin: 50,
+                        suggestedMax: 600,
+                        ticks: { display: false }
+                    }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        generateInsight(totalScore, dimScores);
+    }
+
+    function generateInsight(score, dimScores) {
+        const box = document.getElementById('analysis-box');
+        const dimNames = ['逆境商', '人际场', '财富流', '自我感', '世界观', '身心态', '灵性度'];
+        const maxScore = Math.max(...dimScores);
+        const talent = dimNames[dimScores.indexOf(maxScore)];
+
+        let title = "";
+        let content = "";
+        let advice = "";
+
+        if(score >= 400) {
+            title = "理性的光辉与清晰的头脑";
+            content = "您拥有极强的逻辑分析能力和宏观视角，能迅速看穿事物的本质与规律。您不被情绪左右，追求真理、效率与精确。这是科学家、思想家常驻的频率。世界在您眼中是有序的、可理解的。";
+            advice = "小心不要陷入“过度理性”的陷阱。尝试从“理解”走向“体验”，用心去感受那些逻辑无法解释的美与爱。";
+        } else if(score >= 200) {
+            title = "行动力与积极的转变";
+            content = "您已经跨越了能量的分水岭，摆脱了被动的受害者模式。生活对您来说是可行的、充满希望的。您愿意承担责任，并开始积极地规划未来。";
+            advice = "试着放下对他人的评判，练习更多的接纳。将这股积极的动力转化为对周围人的赋能。";
+        } else {
+            title = "在此刻，请先关怀自己";
+            content = "您的能量目前处于一种自我保护或消耗的状态。这并非错误，而是生命在提醒您需要休息和疗愈。也许您背负了太多的压力和情绪包袱。";
+            advice = "不要逼迫自己积极。允许情绪流动，寻找能给您带来安全感的人或环境，进行深度的休息。";
+        }
+
+        box.innerHTML = `
+            <div class="insight-title">${title}</div>
+            <div class="insight-content">
+                ${content}<br><br>
+                <strong>【能量天赋】</strong> 您的主要能量源泉来自 <span style="color:#fff;">${talent} (${maxScore})</span>。在这个领域，您拥有极高的觉知和驾驭能力，是您生活中的稳定锚点。<br><br>
+                <strong>升维建议：</strong> ${advice}
+            </div>
+        `;
+    }
+</script>
+
+</body>
+</html>
